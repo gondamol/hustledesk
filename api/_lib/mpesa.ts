@@ -53,6 +53,57 @@ export function normalizePhone(phone: string): string {
   return p;
 }
 
+/** Daraja STK password = base64(shortcode + passkey + timestamp) */
+export function stkPassword(timestamp: string): string {
+  const shortcode = process.env.MPESA_SHORTCODE!;
+  const passkey = process.env.MPESA_PASSKEY!;
+  return Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64');
+}
+
+export type StkQueryState = 'paid' | 'failed' | 'pending' | 'unknown';
+
+/**
+ * Ask Daraja (STK Push Query API) for the authoritative result of a
+ * CheckoutRequestID. Never throws: network/parse errors return 'unknown'.
+ * Only returns 'paid' when Daraja itself reports ResultCode 0 for this exact id.
+ */
+export async function stkQuery(checkoutRequestId: string): Promise<{ state: StkQueryState; resultCode?: string }> {
+  try {
+    const token = await getMpesaToken();
+    const timestamp = timestampNow();
+    const res = await fetch(`${mpesaBaseUrl()}/mpesa/stkpushquery/v1/query`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        BusinessShortCode: process.env.MPESA_SHORTCODE!,
+        Password: stkPassword(timestamp),
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId,
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ResponseCode?: string | number;
+      ResultCode?: string | number;
+      CheckoutRequestID?: string;
+      errorCode?: string;
+    };
+    // e.g. errorCode 500.001.1001 "The transaction is being processed"
+    if (data.errorCode) return { state: 'pending' };
+    if (!res.ok || String(data.ResponseCode) !== '0') return { state: 'unknown' };
+    if (data.CheckoutRequestID && data.CheckoutRequestID !== checkoutRequestId) return { state: 'unknown' };
+    if (data.ResultCode === undefined || data.ResultCode === null || data.ResultCode === '') {
+      return { state: 'pending' };
+    }
+    const rc = String(data.ResultCode);
+    return { state: rc === '0' ? 'paid' : 'failed', resultCode: rc };
+  } catch {
+    return { state: 'unknown' };
+  }
+}
+
 export async function stkPush(params: {
   phone: string;
   amount: number;
@@ -62,9 +113,8 @@ export async function stkPush(params: {
 }) {
   const token = await getMpesaToken();
   const shortcode = process.env.MPESA_SHORTCODE!;
-  const passkey = process.env.MPESA_PASSKEY!;
   const timestamp = timestampNow();
-  const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64');
+  const password = stkPassword(timestamp);
   const phone = normalizePhone(params.phone);
 
   const body = {

@@ -50,7 +50,7 @@ Redeploy after saving.
 1. Register at https://developer.safaricom.co.ke  
 2. Create an app → get Consumer Key / Secret  
 3. Use **Lipa Na M-Pesa Online** sandbox passkey & shortcode  
-4. Callback URL (auto): `{PUBLIC_APP_URL}/api/mpesa/callback`  
+4. Callback URL (auto): `{PUBLIC_APP_URL}/api/mpesa/callback?token={MPESA_CALLBACK_SECRET}` — set `MPESA_CALLBACK_SECRET` (e.g. `openssl rand -hex 32`); STK is refused without it, and Pro is only activated after the Daraja STK Query API confirms payment  
 5. For production: switch `MPESA_ENV=production` and use live shortcode/passkey  
 
 **Sandbox testing:** use Safaricom’s test MSISDNs from the docs.

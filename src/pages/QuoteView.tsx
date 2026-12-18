@@ -8,7 +8,7 @@ import { copyToClipboard } from '../lib/share';
 import { createShareLink } from '../lib/cloudApi';
 
 export function QuoteView() {
-  const { data, nav, go, convertQuoteToInvoice, canCreateInvoice, cloudUser } = useApp();
+  const { data, nav, go, convertQuoteToInvoice, canCreateInvoice } = useApp();
   const quote = data.quotes.find((q) => q.id === nav.quoteId);
   const client = quote ? data.clients.find((c) => c.id === quote.clientId) : undefined;
   const business = data.business;
@@ -50,7 +50,6 @@ export function QuoteView() {
       business,
       client,
       quote,
-      userId: cloudUser?.id,
     });
     await copyToClipboard(url);
     setShareMsg(url);

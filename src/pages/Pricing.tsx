@@ -28,12 +28,12 @@ export function Pricing() {
     setLoading(true);
     setStatus('Sending STK push… check your phone.');
     try {
-      const res = await startProStk(phone, cloudUser.id);
+      const res = await startProStk(phone);
       setStatus(`${res.message} Waiting for payment confirmation…`);
       // poll up to ~60s
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => setTimeout(r, 3000));
-        const st = await pollProStatus(cloudUser.id);
+        const st = await pollProStatus();
         if (st.plan === 'pro' && st.status === 'active') {
           updateBusiness({ plan: 'pro' });
           await refreshSubscription();

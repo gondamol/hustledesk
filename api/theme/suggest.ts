@@ -7,8 +7,8 @@ import { handleOptions, setCors } from '../_lib/cors.js';
  * Body: { businessName, industry?, prompt, logoColors? }
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setCors(res);
-  if (req.method === 'OPTIONS') return handleOptions(res);
+  setCors(req, res);
+  if (req.method === 'OPTIONS') return handleOptions(req, res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const body = req.body || {};

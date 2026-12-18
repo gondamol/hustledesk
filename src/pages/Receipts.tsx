@@ -5,7 +5,7 @@ import { createShareLink } from '../lib/cloudApi';
 import { Link2, Trash2 } from 'lucide-react';
 
 export function Receipts() {
-  const { data, deleteReceipt, cloudUser } = useApp();
+  const { data, deleteReceipt } = useApp();
   const currency = data.business.currency;
 
   const share = async (receiptId: string) => {
@@ -17,7 +17,6 @@ export function Receipts() {
       business: data.business,
       client,
       receipt: r,
-      userId: cloudUser?.id,
     });
     await copyToClipboard(url);
     alert('Receipt share link copied!\n\n' + url.slice(0, 80) + '…');

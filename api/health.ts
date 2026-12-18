@@ -5,8 +5,8 @@ import { isMpesaConfigured } from './_lib/mpesa.js';
 import { isEmailConfigured } from './_lib/email.js';
 
 export default function handler(req: VercelRequest, res: VercelResponse) {
-  setCors(res);
-  if (req.method === 'OPTIONS') return handleOptions(res);
+  setCors(req, res);
+  if (req.method === 'OPTIONS') return handleOptions(req, res);
   return res.status(200).json({
     ok: true,
     service: 'hustledesk-api',
