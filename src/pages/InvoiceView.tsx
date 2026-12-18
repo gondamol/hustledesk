@@ -19,7 +19,7 @@ import { copyToClipboard } from '../lib/share';
 import { createShareLink, sendInvoiceEmail } from '../lib/cloudApi';
 
 export function InvoiceView() {
-  const { data, nav, go, recordPayment, duplicateInvoice, canCreateInvoice, cloudUser } = useApp();
+  const { data, nav, go, recordPayment, duplicateInvoice, canCreateInvoice } = useApp();
   const invoice = data.invoices.find((i) => i.id === nav.invoiceId);
   const client = invoice ? data.clients.find((c) => c.id === invoice.clientId) : undefined;
   const business = data.business;
@@ -93,7 +93,6 @@ export function InvoiceView() {
         business,
         client,
         invoice,
-        userId: cloudUser?.id,
       });
       await copyToClipboard(url);
       setShareMsg(url);
@@ -122,7 +121,6 @@ export function InvoiceView() {
         business,
         client,
         invoice,
-        userId: cloudUser?.id,
       });
       await sendInvoiceEmail({
         to: client.email,
@@ -137,7 +135,6 @@ export function InvoiceView() {
         mpesaPaybill: business.mpesaPaybill,
         notes: invoice.notes,
         replyTo: business.email,
-        userId: cloudUser?.id,
       });
       setEmailStatus(`Invoice emailed to ${client.email}`);
     } catch (e) {

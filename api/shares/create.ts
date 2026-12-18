@@ -2,15 +2,20 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleOptions, setCors } from '../_lib/cors.js';
 import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabaseAdmin.js';
 import { shortId } from '../_lib/ids.js';
+import { requireUser } from '../_lib/auth.js';
+
+/** Max serialized payload size (logo is capped at ~80 KB client-side). */
+const MAX_PAYLOAD_BYTES = 200_000;
 
 /**
  * POST /api/shares/create
- * Body: { kind, payload, accessToken? }
- * Creates short share id in Supabase.
+ * Headers: Authorization: Bearer <supabase access token>
+ * Body: { kind, payload }
+ * Creates short share id in Supabase, owned by the authenticated user.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setCors(res);
-  if (req.method === 'OPTIONS') return handleOptions(res);
+  setCors(req, res);
+  if (req.method === 'OPTIONS') return handleOptions(req, res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   if (!isSupabaseConfigured()) {
@@ -20,13 +25,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  const user = await requireUser(req, res);
+  if (!user) return;
+
   try {
-    const { kind, payload, userId } = req.body || {};
-    if (!kind || !payload) {
+    const { kind, payload } = req.body || {};
+    if (!kind || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return res.status(400).json({ error: 'kind and payload required' });
     }
     if (!['invoice', 'quote', 'receipt'].includes(kind)) {
       return res.status(400).json({ error: 'invalid kind' });
+    }
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > MAX_PAYLOAD_BYTES) {
+      return res.status(413).json({ error: 'Share payload too large' });
     }
 
     const admin = getSupabaseAdmin();
@@ -43,7 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const { error } = await admin.from('shares').insert({
       id,
-      user_id: userId || null,
+      user_id: user.id,
       kind,
       payload,
       expires_at: expires.toISOString(),

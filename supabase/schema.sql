@@ -22,7 +22,10 @@ create policy "Users update own workspace"
   on public.workspaces for update
   using (auth.uid() = user_id);
 
--- Short share links (readable by anyone with the id; writable by owner)
+-- Short share links. No anon/authenticated SELECT policy on purpose: public
+-- reads go through the service-role API (GET /api/shares/:id), which returns a
+-- single row by its unguessable id. A `using (true)` select policy would let
+-- anyone with the anon key list every share (client names, amounts, ...).
 create table if not exists public.shares (
   id text primary key,
   user_id uuid references auth.users (id) on delete set null,
@@ -38,13 +41,8 @@ create index if not exists shares_created_at_idx on public.shares (created_at de
 
 alter table public.shares enable row level security;
 
-create policy "Anyone can read shares"
-  on public.shares for select
-  using (true);
-
-create policy "Authenticated users create shares"
-  on public.shares for insert
-  with check (auth.uid() = user_id);
+-- No client insert policy: shares are created only through POST /api/shares/create
+-- (service role, verified user, payload size cap).
 
 create policy "Owners delete own shares"
   on public.shares for delete
@@ -69,13 +67,10 @@ create policy "Users read own subscription"
   on public.subscriptions for select
   using (auth.uid() = user_id);
 
-create policy "Users upsert own subscription"
-  on public.subscriptions for insert
-  with check (auth.uid() = user_id);
-
-create policy "Users update own subscription"
-  on public.subscriptions for update
-  using (auth.uid() = user_id);
+-- No insert/update/delete policies for clients: only the service role (API +
+-- M-Pesa callback) and the signup trigger write subscriptions. Otherwise a
+-- signed-in user could set plan = 'pro' on their own row.
+revoke insert, update, delete on table public.subscriptions from anon, authenticated;
 
 -- Email send log
 create table if not exists public.email_log (
@@ -90,12 +85,13 @@ create table if not exists public.email_log (
 
 alter table public.email_log enable row level security;
 
+create index if not exists email_log_user_created_idx on public.email_log (user_id, created_at desc);
+
 create policy "Users read own email log"
   on public.email_log for select
   using (auth.uid() = user_id);
 
--- Service role bypasses RLS for M-Pesa callback + share view counters.
--- Grant anon read on shares already covered by policy.
+-- Service role bypasses RLS for M-Pesa callback, share reads + view counters.
 
 -- Optional: auto-create empty workspace on signup
 create or replace function public.handle_new_user()
