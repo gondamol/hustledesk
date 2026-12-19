@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { formatDate, formatMoney, todayISO, uid } from '../lib/format';
 import { downloadCsv, expensesToCsv } from '../lib/csv';
 import type { Expense, ExpenseCategory } from '../types';
+import { fromCents, parseAmountInput, sumCents, toCents } from '../lib/money';
 
 const CATS: ExpenseCategory[] = [
   'supplies',
@@ -43,7 +44,7 @@ export function Expenses() {
     setForm({ ...form, description: '', amount: 0, vendor: '' });
   };
 
-  const total = data.expenses.reduce((s, e) => s + e.amount, 0);
+  const total = fromCents(sumCents(data.expenses.map((e) => toCents(e.amount))));
 
   return (
     <div>
@@ -99,7 +100,7 @@ export function Expenses() {
               type="number"
               min={0}
               value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: Number(e.target.value) || 0 })}
+              onChange={(e) => setForm({ ...form, amount: parseAmountInput(e.target.value) })}
             />
           </div>
           <div className="field full">

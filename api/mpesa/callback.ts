@@ -3,6 +3,7 @@ import { getSupabaseAdmin, isSupabaseConfigured } from '../_lib/supabaseAdmin.js
 import { isMpesaConfigured } from '../_lib/mpesa.js';
 import { safeEqual } from '../_lib/auth.js';
 import { reconcilePendingSubscription, type SubscriptionRow } from '../_lib/subscription.js';
+import { fromCents, parseMoney } from '../../src/lib/money.js';
 
 /**
  * POST /api/mpesa/callback?token=<MPESA_CALLBACK_SECRET>
@@ -39,7 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (Array.isArray(meta)) {
       for (const item of meta) {
         if (item.Name === 'MpesaReceiptNumber') receipt = String(item.Value || '').slice(0, 32);
-        if (item.Name === 'Amount') amount = Number(item.Value || 0);
+        if (item.Name === 'Amount') amount = fromCents(parseMoney(item.Value));
         if (item.Name === 'PhoneNumber') phone = String(item.Value || '').slice(0, 20);
       }
     }

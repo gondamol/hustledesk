@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { formatDate, formatMoney, invoiceTotals } from '../lib/format';
 import { StatusBadge } from '../components/StatusBadge';
 import type { PaymentStatus } from '../types';
+import { balanceCents, fromCents } from '../lib/money';
 
 export function Invoices() {
   const { data, go, deleteInvoice, canCreateInvoice, freeInvoiceLimit } = useApp();
@@ -89,8 +90,8 @@ export function Invoices() {
             ) : (
               filtered.map((inv) => {
                 const client = data.clients.find((c) => c.id === inv.clientId);
-                const { total } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-                const balance = Math.max(0, total - (inv.amountPaid || 0));
+                const { total, cents } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
+                const balance = fromCents(balanceCents(cents.total, inv.amountPaid));
                 return (
                   <tr key={inv.id}>
                     <td>

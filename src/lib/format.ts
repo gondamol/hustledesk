@@ -1,15 +1,8 @@
+import { formatCents, fromCents, invoiceTotalsCents, lineCents, toCents } from './money';
+
+/** Format a major-unit amount (as stored) via integer cents. */
 export function formatMoney(amount: number, currency = 'KES'): string {
-  const value = Number.isFinite(amount) ? amount : 0;
-  try {
-    return new Intl.NumberFormat('en-KE', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
+  return formatCents(toCents(Number.isFinite(amount) ? amount : 0), currency);
 }
 
 export function formatDate(iso: string): string {
@@ -37,21 +30,28 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 }
 
+/**
+ * Invoice/quote totals. Computed in integer cents (see money.ts for the
+ * rounding rule) and returned as major-unit numbers for display/compat.
+ * Use `cents` for any further arithmetic or aggregation.
+ */
 export function invoiceTotals(
   items: { quantity: number; unitPrice: number }[],
   taxRate: number,
   discount: number,
 ) {
-  const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
-  const discountSafe = Math.max(0, discount || 0);
-  const taxable = Math.max(0, subtotal - discountSafe);
-  const tax = taxable * ((taxRate || 0) / 100);
-  const total = taxable + tax;
-  return { subtotal, discount: discountSafe, tax, total };
+  const cents = invoiceTotalsCents(items, taxRate, discount);
+  return {
+    subtotal: fromCents(cents.subtotal),
+    discount: fromCents(cents.discount),
+    tax: fromCents(cents.tax),
+    total: fromCents(cents.total),
+    cents,
+  };
 }
 
 export function lineAmount(qty: number, unitPrice: number): number {
-  return (Number(qty) || 0) * (Number(unitPrice) || 0);
+  return fromCents(lineCents(Number(qty) || 0, Number(unitPrice) || 0));
 }
 
 export function daysOverdue(dueDate: string): number {

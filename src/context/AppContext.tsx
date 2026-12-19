@@ -57,6 +57,7 @@ import {
   snapshotFromData,
 } from '../lib/workspaces';
 import type { User } from '@supabase/supabase-js';
+import { balanceCents, fromCents, isPaidInFull, toCents } from '../lib/money';
 
 interface NavState {
   page: Page;
@@ -418,11 +419,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const inv = d.invoices.find((i) => i.id === invoiceId);
         if (!inv) return d;
         const pay: PaymentRecord = { ...payment, id: uid('pay') };
-        const amountPaid = (inv.amountPaid || 0) + pay.amount;
-        const { total } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
+        // Integer-cents arithmetic: no float drift, no 0.01 epsilon.
+        const paidCents = toCents(inv.amountPaid || 0) + toCents(pay.amount);
+        const amountPaid = fromCents(paidCents);
+        const { cents } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
         let status = inv.status;
-        if (amountPaid >= total - 0.01) status = 'paid';
-        else if (amountPaid > 0) status = 'partial';
+        if (isPaidInFull(cents.total, amountPaid)) status = 'paid';
+        else if (paidCents > 0) status = 'partial';
 
         const invoices = d.invoices.map((i) =>
           i.id === invoiceId
@@ -855,39 +858,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const now = new Date();
     const month = now.getMonth();
     const year = now.getFullYear();
-    let outstanding = 0;
-    let paidThisMonth = 0;
+    // Aggregate in integer cents; convert to major units once at the end.
+    let outstandingCents = 0;
+    let paidThisMonthCents = 0;
     let overdueCount = 0;
-    let quotePipeline = 0;
+    let quotePipelineCents = 0;
     let openQuotes = 0;
-    let expensesThisMonth = 0;
+    let expensesThisMonthCents = 0;
 
     for (const inv of data.invoices) {
-      const { total } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-      const balance = Math.max(0, total - (inv.amountPaid || 0));
-      if (inv.status !== 'paid' && inv.status !== 'draft') outstanding += balance;
+      const { cents } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
+      const balance = balanceCents(cents.total, inv.amountPaid);
+      if (inv.status !== 'paid' && inv.status !== 'draft') outstandingCents += balance;
       if (inv.status === 'overdue') overdueCount += 1;
       for (const p of inv.payments || []) {
         const d = new Date(p.date);
-        if (d.getMonth() === month && d.getFullYear() === year) paidThisMonth += p.amount;
+        if (d.getMonth() === month && d.getFullYear() === year) paidThisMonthCents += toCents(p.amount);
       }
       if (inv.status === 'paid' && !(inv.payments || []).length) {
         const d = new Date(inv.updatedAt || inv.issueDate);
-        if (d.getMonth() === month && d.getFullYear() === year) paidThisMonth += total;
+        if (d.getMonth() === month && d.getFullYear() === year) paidThisMonthCents += cents.total;
       }
     }
 
     for (const q of data.quotes) {
       if (q.status === 'sent' || q.status === 'draft' || q.status === 'accepted') {
         openQuotes += 1;
-        quotePipeline += invoiceTotals(q.items, q.taxRate, q.discount).total;
+        quotePipelineCents += invoiceTotals(q.items, q.taxRate, q.discount).cents.total;
       }
     }
 
     for (const e of data.expenses) {
       const d = new Date(e.date);
-      if (d.getMonth() === month && d.getFullYear() === year) expensesThisMonth += e.amount;
+      if (d.getMonth() === month && d.getFullYear() === year) expensesThisMonthCents += toCents(e.amount);
     }
+    const outstanding = fromCents(outstandingCents);
+    const paidThisMonth = fromCents(paidThisMonthCents);
+    const quotePipeline = fromCents(quotePipelineCents);
+    const expensesThisMonth = fromCents(expensesThisMonthCents);
 
     const today = todayISO();
     const dueRecurring = (data.recurring || []).filter(
@@ -903,7 +911,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openQuotes,
       quotePipeline,
       expensesThisMonth,
-      profitThisMonth: paidThisMonth - expensesThisMonth,
+      profitThisMonth: fromCents(paidThisMonthCents - expensesThisMonthCents),
       dueRecurring,
     };
   }, [data]);

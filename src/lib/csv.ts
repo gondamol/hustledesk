@@ -1,5 +1,6 @@
 import type { Client, Expense, Invoice, Quote } from '../types';
 import { invoiceTotals } from './format';
+import { centsToFixed, toCents } from './money';
 
 function escapeCell(v: string | number): string {
   const s = String(v ?? '');
@@ -45,19 +46,19 @@ export function invoicesToCsv(
   const rows = invoices.map((inv) => {
     const client = clients.find((c) => c.id === inv.clientId);
     const t = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-    const paid = inv.amountPaid || 0;
+    const paid = toCents(inv.amountPaid || 0);
     return [
       inv.number,
       client?.name || '',
       inv.status,
       inv.issueDate,
       inv.dueDate,
-      t.subtotal.toFixed(2),
-      t.tax.toFixed(2),
-      t.discount.toFixed(2),
-      t.total.toFixed(2),
-      paid.toFixed(2),
-      Math.max(0, t.total - paid).toFixed(2),
+      centsToFixed(t.cents.subtotal),
+      centsToFixed(t.cents.tax),
+      centsToFixed(t.cents.discount),
+      centsToFixed(t.cents.total),
+      centsToFixed(paid),
+      centsToFixed(Math.max(0, t.cents.total - paid)),
       currency,
     ];
   });
@@ -85,9 +86,9 @@ export function quotesToCsv(quotes: Quote[], clients: Client[], currency: string
       q.status,
       q.issueDate,
       q.validUntil,
-      t.subtotal.toFixed(2),
-      t.tax.toFixed(2),
-      t.total.toFixed(2),
+      centsToFixed(t.cents.subtotal),
+      centsToFixed(t.cents.tax),
+      centsToFixed(t.cents.total),
       currency,
     ];
   });
@@ -116,7 +117,7 @@ export function expensesToCsv(expenses: Expense[], currency: string): string {
     e.description,
     e.vendor,
     e.paymentMethod,
-    e.amount.toFixed(2),
+    centsToFixed(toCents(e.amount)),
     currency,
   ]);
   return toCsv(headers, rows);

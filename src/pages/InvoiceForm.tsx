@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { formatMoney, invoiceTotals } from '../lib/format';
 import { LineItemsEditor } from '../components/LineItemsEditor';
 import type { Invoice, PaymentStatus } from '../types';
+import { balanceCents, fromCents, parseAmountInput } from '../lib/money';
 
 export function InvoiceForm({ mode }: { mode: 'new' | 'edit' }) {
   const { data, nav, go, createBlankInvoice, saveInvoice, canCreateInvoice } = useApp();
@@ -143,7 +144,7 @@ export function InvoiceForm({ mode }: { mode: 'new' | 'edit' }) {
               min={0}
               step="0.01"
               value={invoice.amountPaid}
-              onChange={(e) => setInvoice({ ...invoice, amountPaid: Number(e.target.value) || 0 })}
+              onChange={(e) => setInvoice({ ...invoice, amountPaid: parseAmountInput(e.target.value) })}
             />
           </div>
         </div>
@@ -175,7 +176,7 @@ export function InvoiceForm({ mode }: { mode: 'new' | 'edit' }) {
               min={0}
               step="0.01"
               value={invoice.discount}
-              onChange={(e) => setInvoice({ ...invoice, discount: Number(e.target.value) || 0 })}
+              onChange={(e) => setInvoice({ ...invoice, discount: parseAmountInput(e.target.value) })}
             />
           </div>
           <div className="field full">
@@ -211,7 +212,7 @@ export function InvoiceForm({ mode }: { mode: 'new' | 'edit' }) {
           </div>
           <div className="totals-row strong">
             <span>Balance</span>
-            <span>{formatMoney(Math.max(0, totals.total - (invoice.amountPaid || 0)), currency)}</span>
+            <span>{formatMoney(fromCents(balanceCents(totals.cents.total, invoice.amountPaid)), currency)}</span>
           </div>
         </div>
       </div>

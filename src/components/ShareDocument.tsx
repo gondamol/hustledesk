@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { formatDate, formatMoney, invoiceTotals } from '../lib/format';
 import { downloadInvoicePdf, downloadQuotePdf } from '../lib/pdf';
 import type { BusinessProfile, Client, Invoice, Quote, SharePayload } from '../types';
+import { balanceCents, fromCents, toCents } from '../lib/money';
 
 export function ShareDocument({ payload }: { payload: SharePayload }) {
   const brand = payload.business.brandColor || '#0f766e';
@@ -13,7 +14,7 @@ export function ShareDocument({ payload }: { payload: SharePayload }) {
   if (payload.kind === 'invoice' && payload.invoice) {
     const inv = payload.invoice;
     const totals = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-    const balance = Math.max(0, totals.total - (inv.amountPaid || 0));
+    const balance = fromCents(balanceCents(totals.cents.total, inv.amountPaid));
     return (
       <PublicShell brand={brand} businessName={payload.business.name}>
         <DocHeader
@@ -37,7 +38,7 @@ export function ShareDocument({ payload }: { payload: SharePayload }) {
             ['Discount', -totals.discount],
             [`VAT (${inv.taxRate}%)`, totals.tax],
             ['Total', totals.total],
-            ['Paid', inv.amountPaid || 0],
+            ['Paid', fromCents(toCents(inv.amountPaid || 0))],
             ['Balance due', balance],
           ]}
         />
