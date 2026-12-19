@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { daysOverdue, formatDate, formatMoney, invoiceTotals } from '../lib/format';
 import { clientReminderText, normalizeWa } from '../lib/sales';
 import { StatusBadge } from '../components/StatusBadge';
+import { balanceCents, fromCents, sumCents, toCents } from '../lib/money';
 
 export function Reminders() {
   const { data, go, logReminder } = useApp();
@@ -11,8 +12,8 @@ export function Reminders() {
   const overdue = data.invoices
     .filter((inv) => inv.status !== 'paid' && inv.status !== 'draft')
     .map((inv) => {
-      const { total } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-      const balance = Math.max(0, total - (inv.amountPaid || 0));
+      const { total, cents } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
+      const balance = fromCents(balanceCents(cents.total, inv.amountPaid));
       const days = daysOverdue(inv.dueDate);
       return { inv, balance, days, total };
     })
@@ -23,8 +24,8 @@ export function Reminders() {
     const inv = data.invoices.find((i) => i.id === invoiceId);
     if (!inv) return;
     const client = data.clients.find((c) => c.id === inv.clientId);
-    const { total } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-    const balance = Math.max(0, total - (inv.amountPaid || 0));
+    const { cents } = invoiceTotals(inv.items, inv.taxRate, inv.discount);
+    const balance = fromCents(balanceCents(cents.total, inv.amountPaid));
     const text = clientReminderText({
       clientName: client?.name || 'Client',
       invoiceNumber: inv.number,
@@ -70,7 +71,7 @@ export function Reminders() {
           <div className="stat-label">Outstanding total</div>
           <div className="stat-value">
             {formatMoney(
-              overdue.reduce((s, x) => s + x.balance, 0),
+              fromCents(sumCents(overdue.map((x) => toCents(x.balance)))),
               currency,
             )}
           </div>

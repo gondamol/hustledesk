@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { formatMoney, invoiceTotals } from '../lib/format';
 import { LineItemsEditor } from '../components/LineItemsEditor';
 import type { Quote, QuoteStatus } from '../types';
+import { parseAmountInput } from '../lib/money';
 
 export function QuoteForm({ mode }: { mode: 'new' | 'edit' }) {
   const { data, nav, go, createBlankQuote, saveQuote, canCreateQuote } = useApp();
@@ -153,7 +154,7 @@ export function QuoteForm({ mode }: { mode: 'new' | 'edit' }) {
               type="number"
               min={0}
               value={quote.discount}
-              onChange={(e) => setQuote({ ...quote, discount: Number(e.target.value) || 0 })}
+              onChange={(e) => setQuote({ ...quote, discount: parseAmountInput(e.target.value) })}
             />
           </div>
           <div className="field full">

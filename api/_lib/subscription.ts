@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stkQuery } from './mpesa.js';
+import { toCents } from '../../src/lib/money.js';
 
 export type SubscriptionRow = {
   user_id: string;
@@ -32,8 +33,9 @@ export async function reconcilePendingSubscription(
   const q = await stkQuery(checkoutId);
 
   if (q.state === 'paid') {
-    const expected = Number(row.amount || 0);
-    if (claimed?.success && (!expected || Number(claimed.amount) !== expected)) {
+    // Compare in integer cents: Daraja may send "799", 799 or 799.00.
+    const expected = toCents(row.amount ?? 0);
+    if (claimed?.success && (!expected || toCents(claimed.amount ?? 0) !== expected)) {
       // Amount mismatch on a claimed success: park for manual review, never auto-activate.
       await admin
         .from('subscriptions')

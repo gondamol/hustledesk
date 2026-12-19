@@ -8,29 +8,32 @@ import {
   invoicesToCsv,
   quotesToCsv,
 } from '../lib/csv';
+import { balanceCents, fromCents, toCents } from '../lib/money';
 
 export function Reports() {
   const { data, stats } = useApp();
   const currency = data.business.currency;
 
-  let vatCollected = 0;
-  let salesTotal = 0;
+  let vatCollectedCents = 0;
+  let salesTotalCents = 0;
   for (const inv of data.invoices) {
     if (inv.status === 'draft') continue;
     const t = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-    salesTotal += t.total;
-    vatCollected += t.tax;
+    salesTotalCents += t.cents.total;
+    vatCollectedCents += t.cents.tax;
   }
+  const vatCollected = fromCents(vatCollectedCents);
+  const salesTotal = fromCents(salesTotalCents);
 
   const byClient = data.clients.map((c) => {
-    let owed = 0;
-    let paid = 0;
+    let owedCents = 0;
+    let paidCents = 0;
     for (const inv of data.invoices.filter((i) => i.clientId === c.id)) {
       const t = invoiceTotals(inv.items, inv.taxRate, inv.discount);
-      paid += inv.amountPaid || 0;
-      owed += Math.max(0, t.total - (inv.amountPaid || 0));
+      paidCents += toCents(inv.amountPaid || 0);
+      owedCents += balanceCents(t.cents.total, inv.amountPaid);
     }
-    return { client: c, owed, paid };
+    return { client: c, owed: fromCents(owedCents), paid: fromCents(paidCents) };
   });
 
   return (

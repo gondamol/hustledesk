@@ -1,3 +1,5 @@
+import { toCents, wholeUnitsForMpesa } from '../../src/lib/money.js';
+
 /**
  * Safaricom Daraja STK Push helpers
  * Docs: https://developer.safaricom.co.ke
@@ -122,7 +124,7 @@ export async function stkPush(params: {
     Password: password,
     Timestamp: timestamp,
     TransactionType: process.env.MPESA_TRANSACTION_TYPE || 'CustomerPayBillOnline',
-    Amount: Math.max(1, Math.round(params.amount)),
+    Amount: wholeUnitsForMpesa(toCents(params.amount)),
     PartyA: phone,
     PartyB: shortcode,
     PhoneNumber: phone,

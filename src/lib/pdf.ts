@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import type { BusinessProfile, Client, Invoice, Quote } from '../types';
 import { formatDate, formatMoney, invoiceTotals } from './format';
 import { hexToRgb, normalizeTheme } from './theme';
+import { balanceCents, fromCents } from './money';
 
 type DocKind = 'INVOICE' | 'QUOTATION';
 
@@ -29,8 +30,8 @@ function buildDoc(
 ) {
   const doc = new jsPDF();
   const currency = business.currency || 'KES';
-  const { subtotal, discount: disc, tax, total } = invoiceTotals(items, taxRate, discount);
-  const balance = amountPaid === null ? total : Math.max(0, total - (amountPaid || 0));
+  const { subtotal, discount: disc, tax, total, cents } = invoiceTotals(items, taxRate, discount);
+  const balance = amountPaid === null ? total : fromCents(balanceCents(cents.total, amountPaid));
   const [br, bg, bb] = brandRgb(business);
 
   doc.setFillColor(br, bg, bb);

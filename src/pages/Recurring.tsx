@@ -5,6 +5,7 @@ import { formatDate, formatMoney, invoiceTotals, uid } from '../lib/format';
 import { blankRecurring, frequencyLabel } from '../lib/recurring';
 import { LineItemsEditor } from '../components/LineItemsEditor';
 import type { RecurrenceFrequency, RecurringTemplate } from '../types';
+import { parseAmountInput } from '../lib/money';
 
 export function Recurring() {
   const {
@@ -159,7 +160,7 @@ export function Recurring() {
               <input
                 type="number"
                 value={editing.discount}
-                onChange={(e) => setEditing({ ...editing, discount: Number(e.target.value) || 0 })}
+                onChange={(e) => setEditing({ ...editing, discount: parseAmountInput(e.target.value) })}
               />
             </div>
             <div className="field full">

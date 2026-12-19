@@ -17,6 +17,7 @@ import { downloadInvoicePdf } from '../lib/pdf';
 import { StatusBadge } from '../components/StatusBadge';
 import { copyToClipboard } from '../lib/share';
 import { createShareLink, sendInvoiceEmail } from '../lib/cloudApi';
+import { balanceCents, fromCents, parseAmountInput } from '../lib/money';
 
 export function InvoiceView() {
   const { data, nav, go, recordPayment, duplicateInvoice, canCreateInvoice } = useApp();
@@ -52,7 +53,7 @@ export function InvoiceView() {
   }
 
   const totals = invoiceTotals(invoice.items, invoice.taxRate, invoice.discount);
-  const balance = Math.max(0, totals.total - (invoice.amountPaid || 0));
+  const balance = fromCents(balanceCents(totals.cents.total, invoice.amountPaid));
   const overdueDays = invoice.status !== 'paid' ? daysOverdue(invoice.dueDate) : 0;
 
   const markPaid = () => {
@@ -255,7 +256,7 @@ export function InvoiceView() {
               <input
                 type="number"
                 value={pay.amount}
-                onChange={(e) => setPay({ ...pay, amount: Number(e.target.value) || 0 })}
+                onChange={(e) => setPay({ ...pay, amount: parseAmountInput(e.target.value) })}
               />
             </div>
             <div className="field">
